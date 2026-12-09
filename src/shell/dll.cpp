@@ -3,6 +3,7 @@
 
 #include <new>
 #include <string>
+#include <vector>
 
 #include "common.h"
 
@@ -91,6 +92,99 @@ void RemoveIfOurs(HKEY root, const std::wstring& key, const std::wstring& clsid)
     if (_wcsicmp(GetString(root, key).c_str(), clsid.c_str()) == 0) RegDeleteTreeW(root, key.c_str());
 }
 
+bool KeyExists(HKEY root, const std::wstring& key) {
+    HKEY h;
+    if (RegOpenKeyExW(root, key.c_str(), 0, KEY_READ, &h) != ERROR_SUCCESS) return false;
+    RegCloseKey(h);
+    return true;
+}
+
+std::vector<std::wstring> ValueNames(HKEY root, const std::wstring& key) {
+    std::vector<std::wstring> names;
+    HKEY h;
+    if (RegOpenKeyExW(root, key.c_str(), 0, KEY_READ, &h) != ERROR_SUCCESS) return names;
+    for (DWORD i = 0;; ++i) {
+        wchar_t name[1024];
+        DWORD n = ARRAYSIZE(name);
+        if (RegEnumValueW(h, i, name, &n, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) break;
+        names.emplace_back(name, n);
+    }
+    RegCloseKey(h);
+    return names;
+}
+
+// Points a shellex handler key at our class, first recording what it held (empty = nothing) so
+// ReleaseAll can put it back. Recorded in the same hive as the key.
+HRESULT Claim(HKEY hive, const std::wstring& key, const std::wstring& clsid) {
+    std::wstring old = GetString(hive, key);
+    if (_wcsicmp(old.c_str(), clsid.c_str()) == 0) old.clear();  // already ours (an older install)
+    bool recorded = false;
+    for (auto& n : ValueNames(hive, kBackupKey)) recorded |= _wcsicmp(n.c_str(), key.c_str()) == 0;
+    if (!recorded) {
+        HRESULT hr = SetString(hive, kBackupKey, key.c_str(), old);
+        if (FAILED(hr)) return hr;
+    }
+    return SetString(hive, key, nullptr, clsid);
+}
+
+void ReleaseAll(HKEY hive, std::initializer_list<std::wstring> ours) {
+    for (auto& key : ValueNames(hive, kBackupKey)) {
+        std::wstring cur = GetString(hive, key);
+        bool isOurs = false;
+        for (auto& c : ours) isOurs |= _wcsicmp(cur.c_str(), c.c_str()) == 0;
+        if (!isOurs) continue;  // someone else has taken it since; leave theirs alone
+        wchar_t buf[128] = {};
+        DWORD size = sizeof(buf);
+        RegGetValueW(hive, kBackupKey, key.c_str(), RRF_RT_REG_SZ, nullptr, buf, &size);
+        if (buf[0]) SetString(hive, key, nullptr, buf);
+        else RegDeleteTreeW(hive, key.c_str());
+    }
+    RegDeleteTreeW(hive, L"Software\\ModelPreview");
+}
+
+// Every key (hive, Software\Classes\X) whose shellex should point at us.
+std::vector<std::pair<HKEY, std::wstring>> MappingTargets(bool machine) {
+    const std::wstring classes = L"Software\\Classes\\";
+    std::vector<std::pair<HKEY, std::wstring>> out;
+    auto add = [&](HKEY h, const std::wstring& k) {
+        for (auto& [oh, ok] : out)
+            if (oh == h && _wcsicmp(ok.c_str(), k.c_str()) == 0) return;
+        out.emplace_back(h, k);
+    };
+    for (auto ext : kExtensions) {
+        std::wstring e = ext;
+        add(HKEY_CURRENT_USER, classes + e);
+        add(HKEY_CURRENT_USER, classes + L"SystemFileAssociations\\" + e);
+        if (machine) {
+            add(HKEY_LOCAL_MACHINE, classes + e);
+            add(HKEY_LOCAL_MACHINE, classes + L"SystemFileAssociations\\" + e);
+        }
+        // ProgIDs the extension is linked to: its default value, Open With list, and the user's
+        // chosen default app.
+        std::vector<std::wstring> progIds;
+        for (HKEY h : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) {
+            progIds.push_back(GetString(h, classes + e));
+            for (auto& n : ValueNames(h, classes + e + L"\\OpenWithProgids")) progIds.push_back(n);
+        }
+        const std::wstring fe = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\" + e;
+        for (auto sub : {L"\\UserChoice", L"\\UserChoiceLatest\\ProgId", L"\\UserChoiceLatest"}) {
+            wchar_t buf[256] = {};
+            DWORD size = sizeof(buf);
+            if (RegGetValueW(HKEY_CURRENT_USER, (fe + sub).c_str(), L"ProgId", RRF_RT_REG_SZ, nullptr, buf, &size) ==
+                ERROR_SUCCESS)
+                progIds.push_back(buf);
+        }
+        for (auto& p : progIds) {
+            if (p.empty() || p[0] == L'.' || p.find(L'\\') != std::wstring::npos) continue;
+            for (HKEY h : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) {
+                if (h == HKEY_LOCAL_MACHINE && !machine) continue;
+                if (KeyExists(h, classes + p)) add(h, classes + p);
+            }
+        }
+    }
+    return out;
+}
+
 std::wstring ModulePath() {
     wchar_t buf[MAX_PATH * 2];
     DWORD n = GetModuleFileNameW(g_hInst, buf, ARRAYSIZE(buf));
@@ -143,7 +237,6 @@ bool IsElevated() {
 STDAPI DllRegisterServer() {
     const bool machine = IsElevated();
     const HKEY clsRoot = machine ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
-    const HKEY root = HKEY_CURRENT_USER;
     const std::wstring classes = L"Software\\Classes\\";
     const std::wstring path = ModulePath();
     const std::wstring prev = GuidString(CLSID_ModelPreviewHandler);
@@ -176,48 +269,29 @@ STDAPI DllRegisterServer() {
     // Explorer; GetThumbnail is guarded so a bad file cannot crash it.
     if (!machine) ok(SetDword(clsRoot, tk, L"DisableProcessIsolation", 1));
 
-    for (auto ext : kExtensions) {
-        for (std::wstring base : {classes + ext, classes + L"SystemFileAssociations\\" + ext}) {
-            for (auto [key, value] : {std::pair{kPreviewHandlerKey, prev}, std::pair{kThumbnailKey, thumb}}) {
-                std::wstring k = base + L"\\shellex\\" + key;
-                ok(SetString(root, k, nullptr, value));
-                if (!machine) continue;
-                // Explorer itself only follows machine-wide mappings. Keep whatever was there so
-                // unregistering can put it back.
-                std::wstring old = GetString(HKEY_LOCAL_MACHINE, k);
-                if (!old.empty() && _wcsicmp(old.c_str(), value.c_str()) != 0)
-                    ok(SetString(HKEY_LOCAL_MACHINE, kBackupKey, k.c_str(), old));
-                ok(SetString(HKEY_LOCAL_MACHINE, k, nullptr, value));
-            }
-        }
+    // File type mappings. Explorer looks at the file type the extension is linked to (its ProgID,
+    // e.g. F3D.stl or the default app's type) before the extension itself, and apps such as F3D
+    // put their thumbnail handler there, so claim those too. Explorer only follows machine-wide
+    // mappings for the extension keys; ProgIDs are claimed in whichever hive defines them.
+    for (auto [key, value] : {std::pair{kPreviewHandlerKey, prev}, std::pair{kThumbnailKey, thumb}}) {
+        for (auto& [hive, base] : MappingTargets(machine)) ok(Claim(hive, base + L"\\shellex\\" + key, value));
     }
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
     return hr;
 }
 
 STDAPI DllUnregisterServer() {
-    const HKEY root = HKEY_CURRENT_USER;
     const std::wstring classes = L"Software\\Classes\\";
     const std::wstring prev = GuidString(CLSID_ModelPreviewHandler);
     const std::wstring thumb = GuidString(CLSID_ModelThumbnailProvider);
+    for (HKEY hive : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) ReleaseAll(hive, {prev, thumb});
+    // Mappings written before claims were recorded.
     for (auto ext : kExtensions) {
         for (std::wstring base : {classes + ext, classes + L"SystemFileAssociations\\" + ext}) {
-            for (auto [key, value] : {std::pair{kPreviewHandlerKey, prev}, std::pair{kThumbnailKey, thumb}}) {
-                std::wstring k = base + L"\\shellex\\" + key;
-                RemoveIfOurs(root, k, value);
-                // Machine-wide (only works elevated): restore what we replaced, else remove ours.
-                if (_wcsicmp(GetString(HKEY_LOCAL_MACHINE, k).c_str(), value.c_str()) != 0) continue;
-                wchar_t buf[128];
-                DWORD size = sizeof(buf);
-                if (RegGetValueW(HKEY_LOCAL_MACHINE, kBackupKey, k.c_str(), RRF_RT_REG_SZ, nullptr, buf, &size) ==
-                    ERROR_SUCCESS)
-                    SetString(HKEY_LOCAL_MACHINE, k, nullptr, buf);
-                else
-                    RegDeleteTreeW(HKEY_LOCAL_MACHINE, k.c_str());
-            }
+            RemoveIfOurs(HKEY_CURRENT_USER, base + L"\\shellex\\" + kPreviewHandlerKey, prev);
+            RemoveIfOurs(HKEY_CURRENT_USER, base + L"\\shellex\\" + kThumbnailKey, thumb);
         }
     }
-    RegDeleteTreeW(HKEY_LOCAL_MACHINE, kBackupKey);
     for (HKEY r : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) {  // HKLM only succeeds when elevated
         RegDeleteTreeW(r, (classes + L"CLSID\\" + prev).c_str());
         RegDeleteTreeW(r, (classes + L"CLSID\\" + thumb).c_str());

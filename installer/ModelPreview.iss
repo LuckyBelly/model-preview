@@ -1,8 +1,8 @@
-; Installer for Model Preview: STL, 3MF and STEP previews and thumbnails in File Explorer.
+﻿; Installer for Model Preview: STL, 3MF and STEP previews and thumbnails in File Explorer.
 ; Build with package.cmd (it builds the binaries first), or: ISCC.exe installer\ModelPreview.iss
 
 #define AppName "Model Preview"
-#define AppVersion "1.0.0"
+#define AppVersion "1.0.1"
 #define Build "..\build"
 
 [Setup]
