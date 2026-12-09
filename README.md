@@ -27,8 +27,9 @@ The two options:
 
 - **Open these files with Model Preview** (off unless you tick it): double-clicking an STL, 3MF or STEP file opens
   it in Model Preview's own window, with the same rotate, pan and zoom as the pane. Your slicer stays in
-  *Open with*, and you can switch back any time in Settings → Apps → Default apps. Either way Model Preview is
-  added to *Open with*.
+  *Open with*, and you can switch back any time in Settings → Apps → Default apps. Some Windows 11 builds won't
+  let an installer set the default app; then setup opens Default apps at Model Preview's page, where one click
+  per file type sets it. Either way Model Preview is added to *Open with*.
 - **Restart File Explorer when done** (on): so files that already had thumbnails from another tool, such as F3D,
   get new ones. Open folder windows close.
 

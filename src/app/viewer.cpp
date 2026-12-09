@@ -121,6 +121,14 @@ void OpenDefaultAppsSettings() {
                   SW_SHOWNORMAL);
 }
 
+// True when double-clicking a file of this type runs ModelPreview.exe.
+bool OpensWithUs(const wchar_t* ext) {
+    wchar_t buf[MAX_PATH * 2] = L"";
+    DWORD n = ARRAYSIZE(buf);
+    if (FAILED(AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_EXECUTABLE, ext, nullptr, buf, &n))) return false;
+    return _wcsicmp(PathFindFileNameW(buf), L"ModelPreview.exe") == 0;
+}
+
 // Points this user's .stl/.3mf/.step/.stp at Model Preview's file types. Windows keeps a
 // chosen default app in a protected UserChoice key that programs may not write; removing it
 // hands the choice back to the file type's default, which is now ours. If Windows refuses,
@@ -144,6 +152,10 @@ int Associate() {
         }
     }
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+    // Windows 11 may ignore a file type's default once the chosen app is cleared, and then
+    // asks which app to use on every double-click. Check what a double-click really runs.
+    for (auto& t : kTypes)
+        if (!OpensWithUs(t.ext)) blocked = true;
     if (blocked) OpenDefaultAppsSettings();
     return 0;
 }
@@ -268,8 +280,10 @@ int Diagnose(std::wstring out) {
         line(L"Preview pane uses:  " + prev + L"  " + ClassName(prev) +
              (_wcsicmp(prev.c_str(), ours.c_str()) == 0 ? L"  (Model Preview, OK)" : L"  <-- not Model Preview"));
         line(L"Thumbnail uses:     " + thumb + L"  " + ClassName(thumb));
-        line(L"Opens with:         " + Assoc(t.ext, ASSOCSTR_FRIENDLYAPPNAME) + L"  (" +
-             Assoc(t.ext, ASSOCSTR_EXECUTABLE) + L")");
+        std::wstring exe = Assoc(t.ext, ASSOCSTR_EXECUTABLE);
+        line(L"Opens with:         " +
+             (exe == L"(none)" ? std::wstring(L"no app chosen, Windows asks on double-click")
+                               : Assoc(t.ext, ASSOCSTR_FRIENDLYAPPNAME) + L"  (" + exe + L")"));
         line(L"Chosen app (UserChoice): " + UserChoiceProgId(t.ext));
         std::wstring cls = std::wstring(L"Software\\Classes\\") + t.ext;
         line(L"File type (this user / machine): " + GetStr(HKEY_CURRENT_USER, cls) + L" / " +
