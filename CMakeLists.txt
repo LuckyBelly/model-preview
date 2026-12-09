@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
-project(ModelPreview LANGUAGES CXX)
+# The one place the version is set: the installer reads it back from ModelPreview.dll.
+project(ModelPreview VERSION 1.1.0 LANGUAGES CXX RC)
+set(MP_VERSION_DEFS MP_VER_MAJOR=${PROJECT_VERSION_MAJOR} MP_VER_MINOR=${PROJECT_VERSION_MINOR}
+    MP_VER_PATCH=${PROJECT_VERSION_PATCH} MP_VERSION_STR=${PROJECT_VERSION})
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -20,7 +23,9 @@ add_library(ModelPreview SHARED
     src/shell/preview.cpp
     src/shell/thumbnail.cpp
     src/shell/model_source.cpp
-    src/shell/exports.def)
+    src/shell/exports.def
+    src/shell/version.rc)
+target_compile_definitions(ModelPreview PRIVATE ${MP_VERSION_DEFS})
 target_link_libraries(ModelPreview PRIVATE core shlwapi windowscodecs ole32 uuid shell32 gdi32 user32)
 
 add_executable(modelrender src/tools/render_cli.cpp src/shell/model_source.cpp)
@@ -41,7 +46,9 @@ if(OCCT_ROOT)
     message(STATUS "OpenCascade headers: ${OCCT_INCLUDE}")
     message(STATUS "OpenCascade libs:    ${OCCT_LIBDIR}")
 
-    add_executable(StepMesher src/stepmesher/main.cpp src/core/loaders.cpp src/core/threemf.cpp src/core/zip.cpp)
+    add_executable(StepMesher src/stepmesher/main.cpp src/core/loaders.cpp src/core/threemf.cpp src/core/zip.cpp
+        src/shell/version.rc)
+    target_compile_definitions(StepMesher PRIVATE ${MP_VERSION_DEFS} MP_STEPMESHER)
     target_include_directories(StepMesher PRIVATE "${OCCT_INCLUDE}")
     target_link_directories(StepMesher PRIVATE "${OCCT_LIBDIR}")
     # OpenCascade's DLLs use the dynamic CRT.

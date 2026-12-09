@@ -2,8 +2,10 @@
 ; Build with package.cmd (it builds the binaries first), or: ISCC.exe installer\ModelPreview.iss
 
 #define AppName "Model Preview"
-#define AppVersion "1.0.1"
 #define Build "..\build"
+; Set in CMakeLists.txt (project VERSION) and read back from the built DLL.
+#define AppVersion GetStringFileInfo(Build + "\ModelPreview.dll", "ProductVersion")
+#define RepoUrl "https://github.com/LuckyBelly/model-preview"
 
 [Setup]
 AppId={{6F3A8E52-4C1D-4B7A-9E0B-2D5C8A71F3E4}
@@ -11,6 +13,19 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=Chainreactor
+AppPublisherURL={#RepoUrl}
+AppSupportURL={#RepoUrl}/issues
+AppUpdatesURL={#RepoUrl}/releases
+AppCopyright=© 2026 Chainreactor. MIT licence.
+VersionInfoCompany=Chainreactor
+VersionInfoDescription={#AppName} setup
+VersionInfoVersion={#AppVersion}
+VersionInfoProductName={#AppName}
+SetupIconFile=brand\ModelPreview.ico
+UninstallDisplayIcon={app}\ModelPreview.ico
+; Inno Setup picks the image closest to the display scale.
+WizardImageFile=brand\wizard-large-0.bmp,brand\wizard-large-1.bmp,brand\wizard-large-2.bmp,brand\wizard-large-3.bmp
+WizardSmallImageFile=brand\wizard-small-0.bmp,brand\wizard-small-1.bmp,brand\wizard-small-2.bmp,brand\wizard-small-3.bmp
 DefaultDirName={autopf}\Model Preview
 DisableProgramGroupPage=yes
 DisableDirPage=yes
@@ -34,6 +49,8 @@ Source: "{#Build}\ModelPreview.dll"; DestDir: "{app}"; Flags: ignoreversion regs
 Source: "{#Build}\StepMesher.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
 Source: "{#Build}\*.dll"; Excludes: "ModelPreview.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "brand\ModelPreview.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\third_party\occt\LICENSE_OCCT.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Run]

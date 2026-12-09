@@ -1,6 +1,7 @@
 @echo off
 rem Builds everything and produces dist\ModelPreviewSetup-<version>.exe
 setlocal
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\get-occt.ps1" || exit /b 1
 call "%~dp0build.cmd" "%~dp0third_party\occt" || exit /b 1
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\copy-deps.ps1" -Exe "%~dp0build\StepMesher.exe" -OcctBin "%~dp0third_party\occt\bin" || exit /b 1
 set ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe

@@ -1,12 +1,32 @@
+<img src="installer/brand/icon-512.png" width="72" align="right" alt="">
+
 # Model Preview: STL, 3MF and STEP in Windows Explorer
 
-Brings back 3D previews in File Explorer now that Windows no longer ships 3D Viewer:
+Windows 11 no longer ships 3D Viewer, so File Explorer can't show what's in a model file any more.
+Model Preview brings that back for 3D printing and CAD files:
 
-- **Thumbnails** for `.stl`, `.3mf`, `.step` and `.stp` files (transparent background, shaded, ink outlines).
-- **Preview pane** (Alt+P): drag to rotate, right-drag to pan, scroll to zoom, double-click to reset.
-  Shows the size in mm and the triangle count.
+- **Thumbnails** for `.stl`, `.3mf`, `.step` and `.stp` files, with the 3MF's filament colours.
+- **A preview pane you can turn** (Alt+P): drag to rotate, right-drag to pan, scroll to zoom,
+  double-click to reset. It shows the part's size in mm, so you can tell which version you're looking at.
+- Works alongside your slicer or viewer. Double-clicking still opens files in whatever app you use.
 
-What it reads:
+![File Explorer showing thumbnails of a STEP bracket, an STL gear and a two-colour 3MF vase, with the vase in the preview pane](docs/explorer-3mf.jpg)
+
+Made by Chainreactor and shared under the MIT licence.
+Bug reports and pull requests are welcome.
+
+## Install
+
+1. Download `ModelPreviewSetup-<version>.exe` from [Releases](https://github.com/LuckyBelly/model-preview/releases/latest).
+2. Run it and approve the administrator prompt. Until the installer is code-signed, Windows SmartScreen may say
+   it "prevented an unrecognized app from starting": click **More info → Run anyway**.
+3. In File Explorer press Alt+P to show the preview pane, then select a model.
+   Tick *Refresh File Explorer* on the last page of the installer so files that already had thumbnails get new ones.
+
+Uninstall from Settings → Apps → *Model Preview*; anything it replaced (for example F3D's or another tool's
+thumbnails) is put back. Installing a newer version over an old one upgrades it. Needs 64-bit Windows 10 or 11.
+
+## What it reads
 
 | Format | Details |
 |---|---|
@@ -16,21 +36,17 @@ What it reads:
 
 Rendering is a multithreaded CPU rasterizer, so it does not depend on the GPU or driver. A 3.4-million-triangle, 162 MB STL loads in about 70 ms and renders in about 220 ms.
 
-## Install on a PC
-
-1. Download `ModelPreviewSetup-<version>.exe` from the repo's **Releases** page (sign in to GitHub first; the repo is private).
-2. Run it and approve the administrator prompt. Windows SmartScreen may warn that the app is unrecognised,
-   because the installer is not code-signed: click **More info → Run anyway**.
-3. In File Explorer press Alt+P for the preview pane. If previews don't appear, sign out and back in.
-
-Uninstall from Settings → Apps → *Model Preview*. Installing a newer version over an old one just upgrades it.
-
 ## Release a new version
 
-1. Bump `AppVersion` in `installer\ModelPreview.iss`.
-2. Run `.\package.cmd`: it builds everything and writes `dist\ModelPreviewSetup-<version>.exe`
-   (needs Inno Setup 6: `winget install JRSoftware.InnoSetup`).
-3. Publish it: `gh release create v<version> dist\ModelPreviewSetup-<version>.exe --generate-notes`.
+1. Bump `VERSION` in the `project()` line of `CMakeLists.txt` (the installer reads it from the built DLL).
+2. Push a tag: `git tag v<version>` then `git push origin v<version>`. The GitHub Actions workflow
+   (`.github/workflows/build.yml`) builds the installer and attaches it to a draft release; check it and publish.
+
+To build the installer locally instead, run `.\package.cmd`, which writes `dist\ModelPreviewSetup-<version>.exe`
+(needs Inno Setup 6: `winget install JRSoftware.InnoSetup`).
+
+Branding: `python tools\make-brand.py` regenerates the icon and installer images in `installer\brand\`
+from `assets\`. `tools\make-demo-models.py` builds the demo models in the screenshot (needs build123d).
 
 ## Build
 
