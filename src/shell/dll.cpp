@@ -175,7 +175,8 @@ std::vector<std::pair<HKEY, std::wstring>> MappingTargets(bool machine) {
                 progIds.push_back(buf);
         }
         for (auto& p : progIds) {
-            if (p.empty() || p[0] == L'.' || p.find(L'\\') != std::wstring::npos) continue;
+            // "Applications\f3d.exe" is what Open With → Always writes; claim that as well.
+            if (p.empty() || p[0] == L'.') continue;
             for (HKEY h : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) {
                 if (h == HKEY_LOCAL_MACHINE && !machine) continue;
                 if (KeyExists(h, classes + p)) add(h, classes + p);
@@ -278,6 +279,31 @@ STDAPI DllRegisterServer() {
     }
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
     return hr;
+}
+
+// Claims the per-user file types of whoever runs it. The installer is elevated, and when the
+// person approving the prompt uses a different (admin) account, DllRegisterServer only sees that
+// account's choices; the installer calls this again as the original user (ModelPreview.exe
+// --register-user). Leaves the classes and machine-wide mappings alone.
+extern "C" HRESULT __stdcall RegisterUser() {
+    const std::wstring prev = GuidString(CLSID_ModelPreviewHandler);
+    const std::wstring thumb = GuidString(CLSID_ModelThumbnailProvider);
+    HRESULT hr = S_OK;
+    for (auto [key, value] : {std::pair{kPreviewHandlerKey, prev}, std::pair{kThumbnailKey, thumb}}) {
+        for (auto& [hive, base] : MappingTargets(false)) {
+            HRESULT r = Claim(hive, base + L"\\shellex\\" + key, value);
+            if (FAILED(r) && SUCCEEDED(hr)) hr = r;
+        }
+    }
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+    return hr;
+}
+
+// The per-user half of DllUnregisterServer, for the same reason.
+extern "C" HRESULT __stdcall UnregisterUser() {
+    ReleaseAll(HKEY_CURRENT_USER, {GuidString(CLSID_ModelPreviewHandler), GuidString(CLSID_ModelThumbnailProvider)});
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+    return S_OK;
 }
 
 STDAPI DllUnregisterServer() {

@@ -1,5 +1,6 @@
 @echo off
-rem Builds everything and produces dist\ModelPreviewSetup-<version>.exe
+rem Builds everything and produces dist\ModelPreviewSetup-<version>.exe (branded window)
+rem and dist\ModelPreviewSetup-<version>-classic.exe (the plain installer inside it)
 setlocal
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\get-occt.ps1" || exit /b 1
 call "%~dp0build.cmd" "%~dp0third_party\occt" || exit /b 1
@@ -11,5 +12,6 @@ if not exist "%ISCC%" (
   exit /b 1
 )
 "%ISCC%" /Q "%~dp0installer\ModelPreview.iss" || exit /b 1
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\wrap-installer.ps1" || exit /b 1
 echo.
 dir /b "%~dp0dist\*.exe"

@@ -18,13 +18,38 @@ Bug reports and pull requests are welcome.
 ## Install
 
 1. Download `ModelPreviewSetup-<version>.exe` from [Releases](https://github.com/LuckyBelly/model-preview/releases/latest).
-2. Run it and approve the administrator prompt. Until the installer is code-signed, Windows SmartScreen may say
-   it "prevented an unrecognized app from starting": click **More info → Run anyway**.
+2. Run it, choose the options and click **Install**, then approve the administrator prompt. Until the installer is
+   code-signed, Windows SmartScreen may say it "prevented an unrecognized app from starting": click
+   **More info → Run anyway**.
 3. In File Explorer press Alt+P to show the preview pane, then select a model.
-   Tick *Refresh File Explorer* on the last page of the installer so files that already had thumbnails get new ones.
 
-Uninstall from Settings → Apps → *Model Preview*; anything it replaced (for example F3D's or another tool's
-thumbnails) is put back. Installing a newer version over an old one upgrades it. Needs 64-bit Windows 10 or 11.
+The two options:
+
+- **Open these files with Model Preview** (off unless you tick it): double-clicking an STL, 3MF or STEP file opens
+  it in Model Preview's own window, with the same rotate, pan and zoom as the pane. Your slicer stays in
+  *Open with*, and you can switch back any time in Settings → Apps → Default apps. Either way Model Preview is
+  added to *Open with*.
+- **Restart File Explorer when done** (on): so files that already had thumbnails from another tool, such as F3D,
+  get new ones. Open folder windows close.
+
+`ModelPreviewSetup-<version>-classic.exe` is the same installer with the standard Windows setup wizard, for PCs
+where Smart App Control or a strict SmartScreen blocks the branded one. Uninstall from Settings → Apps →
+*Model Preview*; anything it replaced (for example F3D's or another tool's thumbnails) is put back. Installing a
+newer version over an old one upgrades it. Needs 64-bit Windows 10 or 11.
+
+### If the pane still shows a flat picture
+
+Some apps (F3D, for example) register their own thumbnail for these files, and Explorer then shows that picture
+in the pane instead of a model you can turn. Model Preview takes these over when it installs, but if one still
+wins, run this in PowerShell:
+
+```powershell
+& "C:\Program Files\Model Preview\ModelPreview.exe" --diagnose
+```
+
+It opens a short report of which handler Explorer picks for each file type and where each one is registered.
+Paste it into an [issue](https://github.com/LuckyBelly/model-preview/issues). Ticking **Open these files with
+Model Preview** also fixes it, because Explorer looks at the default app's file type first.
 
 ## What it reads
 
@@ -97,5 +122,9 @@ the `prevhost.exe` instance did not manage to write to it, so this covers the th
 
 - `src/core`: ZIP and inflate, STL and 3MF readers, renderer (no Windows dependencies beyond the CRT).
 - `src/shell`: the COM DLL: preview handler, thumbnail provider, STEP bridge, registration.
+- `src/app`: `ModelPreview.exe`, the viewer window (it hosts the preview handler), plus the per-user
+  association, diagnostics and Explorer-restart commands the installer runs.
 - `src/stepmesher`: the OpenCascade mesher process.
 - `src/tools`: the two test tools.
+- `installer`: the Inno Setup script and its artwork; `installer/setup` is the branded setup window, built by
+  `tools/wrap-installer.ps1` with the .NET Framework compiler that ships with Windows.

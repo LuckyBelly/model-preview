@@ -34,7 +34,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir=..\dist
-OutputBaseFilename=ModelPreviewSetup-{#AppVersion}
+; The plain installer; tools\wrap-installer.ps1 wraps it in the branded window (ModelPreviewSetup-<version>.exe).
+OutputBaseFilename=ModelPreviewSetup-{#AppVersion}-classic
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -46,6 +47,7 @@ RestartApplications=no
 
 [Files]
 Source: "{#Build}\ModelPreview.dll"; DestDir: "{app}"; Flags: ignoreversion regserver restartreplace uninsrestartdelete
+Source: "{#Build}\ModelPreview.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
 Source: "{#Build}\StepMesher.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
 Source: "{#Build}\*.dll"; Excludes: "ModelPreview.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
@@ -53,12 +55,63 @@ Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreve
 Source: "brand\ModelPreview.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\third_party\occt\LICENSE_OCCT.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
+[Tasks]
+Name: "associate"; Description: "Open STL, 3MF and STEP files with Model Preview when double-clicked (change it any time in Settings > Apps > Default apps)"; Flags: unchecked
+Name: "refresh"; Description: "Restart File Explorer now, so models that already have thumbnails get new ones (closes open folder windows)"
+
+[Registry]
+; File types Model Preview opens, so it is listed in Open With and in Settings > Default apps.
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.stl"; ValueType: string; ValueData: "STL 3D model"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.3mf"; ValueType: string; ValueData: "3MF 3D model"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.step"; ValueType: string; ValueData: "STEP CAD model"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.stl\DefaultIcon"; ValueType: string; ValueData: "{app}\ModelPreview.exe,0"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.stl\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Model Preview"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.stl\shell\open\command"; ValueType: string; ValueData: """{app}\ModelPreview.exe"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.3mf\DefaultIcon"; ValueType: string; ValueData: "{app}\ModelPreview.exe,0"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.3mf\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Model Preview"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.3mf\shell\open\command"; ValueType: string; ValueData: """{app}\ModelPreview.exe"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.step\DefaultIcon"; ValueType: string; ValueData: "{app}\ModelPreview.exe,0"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.step\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Model Preview"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.step\shell\open\command"; ValueType: string; ValueData: """{app}\ModelPreview.exe"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.stl\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{{0C0921B3-F9B2-484C-9A65-4B2A03153517}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.stl\shellex\{{e357fccd-a995-4576-b01f-234630154e96}"; ValueType: string; ValueData: "{{2172104D-0802-46A4-8351-7268BAD69792}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.3mf\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{{0C0921B3-F9B2-484C-9A65-4B2A03153517}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.3mf\shellex\{{e357fccd-a995-4576-b01f-234630154e96}"; ValueType: string; ValueData: "{{2172104D-0802-46A4-8351-7268BAD69792}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.step\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{{0C0921B3-F9B2-484C-9A65-4B2A03153517}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.step\shellex\{{e357fccd-a995-4576-b01f-234630154e96}"; ValueType: string; ValueData: "{{2172104D-0802-46A4-8351-7268BAD69792}"
+Root: HKLM; Subkey: "Software\Classes\.stl\OpenWithProgids"; ValueType: string; ValueName: "ModelPreview.stl"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\.3mf\OpenWithProgids"; ValueType: string; ValueName: "ModelPreview.3mf"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\.step\OpenWithProgids"; ValueType: string; ValueName: "ModelPreview.step"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\.stp\OpenWithProgids"; ValueType: string; ValueName: "ModelPreview.step"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Model Preview"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\shell\open\command"; ValueType: string; ValueData: """{app}\ModelPreview.exe"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\SupportedTypes"; ValueType: string; ValueName: ".stl"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\SupportedTypes"; ValueType: string; ValueName: ".3mf"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\SupportedTypes"; ValueType: string; ValueName: ".step"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\SupportedTypes"; ValueType: string; ValueName: ".stp"; ValueData: ""
+Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\ModelPreview.exe"; ValueType: string; ValueData: "{app}\ModelPreview.exe"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Model Preview"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Look at STL, 3MF and STEP models: drag to rotate, scroll to zoom."
+Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".stl"; ValueData: "ModelPreview.stl"
+Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".3mf"; ValueData: "ModelPreview.3mf"
+Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".step"; ValueData: "ModelPreview.step"
+Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".stp"; ValueData: "ModelPreview.step"
+Root: HKLM; Subkey: "Software\Chainreactor"; Flags: uninsdeletekeyifempty
+Root: HKLM; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Model Preview"; ValueData: "Software\Chainreactor\Model Preview\Capabilities"; Flags: uninsdeletevalue
+
+[Icons]
+Name: "{autoprograms}\Model Preview"; Filename: "{app}\ModelPreview.exe"; Comment: "Look at STL, 3MF and STEP models"
+
 [Run]
-; Runs as the signed-in user, not as administrator, so Explorer comes back unelevated.
-Filename: "powershell.exe"; \
-  Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command ""Stop-Process -Name explorer -Force; Start-Sleep 2; Get-ChildItem $env:LOCALAPPDATA\Microsoft\Windows\Explorer -Filter thumbcache_*.db | Remove-Item -Force -ErrorAction SilentlyContinue; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) {{ Start-Process explorer.exe }"""; \
-  Description: "Refresh File Explorer now, so models that already have thumbnails get new ones (closes open folder windows)"; \
-  Flags: postinstall runasoriginaluser runhidden unchecked
+; These run as the signed-in user, not as the administrator account that approved the prompt:
+; the user's own file types and chosen apps live in their part of the registry.
+Filename: "{app}\ModelPreview.exe"; Parameters: "--register-user"; Flags: runasoriginaluser runhidden waituntilterminated
+Filename: "{app}\ModelPreview.exe"; Parameters: "--associate"; Tasks: associate; Flags: runasoriginaluser runhidden waituntilterminated
+Filename: "{app}\ModelPreview.exe"; Parameters: "--refresh-explorer"; Tasks: refresh; Flags: runasoriginaluser runhidden waituntilterminated
+
+[UninstallRun]
+Filename: "{app}\ModelPreview.exe"; Parameters: "--unassociate"; RunOnceId: "Unassociate"; Flags: runhidden waituntilterminated
+Filename: "{app}\ModelPreview.exe"; Parameters: "--unregister-user"; RunOnceId: "UnregisterUser"; Flags: runhidden waituntilterminated
 
 [UninstallDelete]
 ; The STEP mesh cache of the user who uninstalls.
@@ -73,7 +126,7 @@ var
 begin
   Exec('powershell.exe',
     '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "' +
-    'Get-Process prevhost,dllhost -ErrorAction SilentlyContinue | ' +
+    'Get-Process prevhost,dllhost,ModelPreview -ErrorAction SilentlyContinue | ' +
     'Where-Object { try { $_.Modules.ModuleName -contains ''ModelPreview.dll'' } catch { $false } } | ' +
     'Stop-Process -Force -ErrorAction SilentlyContinue"',
     '', SW_HIDE, ewWaitUntilTerminated, Code);
@@ -98,5 +151,6 @@ begin
       'Model Preview is installed.' + #13#10#13#10 +
       'In File Explorer, press Alt+P to show the preview pane, then select an .stl, .3mf or .step file. ' +
       'Drag to rotate, right-drag to pan, scroll to zoom.' + #13#10#13#10 +
+      'To open a model in its own window, double-click it or right-click > Open with > Model Preview.' + #13#10#13#10 +
       'If previews do not appear straight away, sign out and back in.';
 end;

@@ -1,0 +1,3 @@
+// The app icon (resource 1, used for the window and as the default file icon) plus version info.
+1 ICON "../../installer/brand/ModelPreview.ico"
+#include "../shell/version.rc"

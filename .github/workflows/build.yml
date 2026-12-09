@@ -1,4 +1,5 @@
 # Builds the installer on every push and pull request. Pushing a tag v* also attaches the installer
+# (the branded setup and the plain one inside it)
 # to a draft GitHub release, so every published installer comes from this public build.
 name: build
 
@@ -56,10 +57,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $exe = Get-ChildItem dist\*.exe | Select-Object -First 1
+          $exes = @(Get-ChildItem dist\*.exe | ForEach-Object FullName)
           gh release view $env:GITHUB_REF_NAME 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $env:GITHUB_REF_NAME $exe.FullName --draft --generate-notes --title "Model Preview $($env:GITHUB_REF_NAME.TrimStart('v'))"
+            gh release create $env:GITHUB_REF_NAME @exes --draft --generate-notes --title "Model Preview $($env:GITHUB_REF_NAME.TrimStart('v'))"
           } else {
-            gh release upload $env:GITHUB_REF_NAME $exe.FullName --clobber
+            gh release upload $env:GITHUB_REF_NAME @exes --clobber
           }
