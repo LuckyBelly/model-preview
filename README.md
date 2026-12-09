@@ -52,6 +52,27 @@ It opens a short report of which handler Explorer picks for each file type and w
 Paste it into an [issue](https://github.com/LuckyBelly/model-preview/issues). Ticking **Open these files with
 Model Preview** also fixes it, because Explorer looks at the default app's file type first.
 
+### Why does it say the file "could harm your computer"?
+
+Windows marks files that came from the internet: anything a browser downloads, email attachments, and files
+unpacked from a downloaded zip with Windows' own zip tool. Since the October 2025 updates, the preview pane won't
+preview a marked file until you click **Preview anyway**, whichever previewer is installed. PDFs and Office files
+get the same message. This guards against booby-trapped files that make a previewer contact a website and leak
+your Windows sign-in.
+
+Model Preview only reads the shapes in the file. It never follows links or loads anything named inside it, so it's
+safe to click **Preview anyway** for models you trust. Files you export yourself from a slicer or CAD program are
+never marked.
+
+To remove the mark from one file, right-click it, choose **Properties**, tick **Unblock** and click OK. To
+remove it from a whole folder of models at once, run this in PowerShell with your own folder:
+
+```powershell
+Get-ChildItem "$env:USERPROFILE\Downloads" -Recurse -Include *.stl,*.3mf,*.step,*.stp | Unblock-File
+```
+
+Model Preview never turns this check off by itself, because Windows applies it to every previewer.
+
 ## What it reads
 
 | Format | Details |
