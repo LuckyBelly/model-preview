@@ -70,6 +70,24 @@ DWORD WINAPI LoaderThread(void* arg) {
     FreeLibraryAndExitThread(g_hInst, 0);
 }
 
+// Explorer is per-monitor DPI aware, but the preview host process (prevhost.exe) that loads
+// us may not be. With two screens at different scaling, a rect handed over from Explorer is in
+// Explorer's pixels while our window would be placed in the host's scaled pixels, so the view
+// lands shifted and the wrong size. Create and move our window as per-monitor aware, and size
+// it from the parent's client area measured in that same mode.
+struct PerMonitorDpiScope {
+    DPI_AWARENESS_CONTEXT old = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    ~PerMonitorDpiScope() {
+        if (old) SetThreadDpiAwarenessContext(old);
+    }
+};
+
+RECT FillParent(HWND parent, const RECT& given) {
+    RECT pc{};
+    if (parent && GetClientRect(parent, &pc) && pc.right > 0 && pc.bottom > 0) return pc;
+    return given;
+}
+
 class PreviewPane {
 public:
     PreviewPane(HWND parent, const RECT& rc, std::vector<uint8_t>&& bytes, COLORREF bg, COLORREF fg, const LOGFONTW* lf)
@@ -81,8 +99,12 @@ public:
             SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0);
             font_ = CreateFontIndirectW(&ncm.lfMessageFont);
         }
-        hwnd_ = CreateWindowExW(0, kWndClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, rc.left, rc.top,
-                                rc.right - rc.left, rc.bottom - rc.top, parent, nullptr, g_hInst, this);
+        {
+            PerMonitorDpiScope dpi;
+            RECT r = FillParent(parent, rc);
+            hwnd_ = CreateWindowExW(0, kWndClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, r.left, r.top,
+                                    r.right - r.left, r.bottom - r.top, parent, nullptr, g_hInst, this);
+        }
 
         job_ = std::make_shared<LoadJob>();
         job_->bytes = std::move(bytes);
@@ -110,10 +132,15 @@ public:
 
     HWND hwnd() const { return hwnd_; }
     void setRect(const RECT& rc) {
-        SetWindowPos(hwnd_, nullptr, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top,
+        PerMonitorDpiScope dpi;
+        RECT r = FillParent(GetParent(hwnd_), rc);
+        SetWindowPos(hwnd_, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top,
                      SWP_NOZORDER | SWP_NOACTIVATE);
     }
-    void setParent(HWND parent) { SetParent(hwnd_, parent); }
+    void setParent(HWND parent) {
+        PerMonitorDpiScope dpi;
+        SetParent(hwnd_, parent);
+    }
     void setColors(COLORREF bg, COLORREF fg) {
         bg_ = bg;
         fg_ = fg;
@@ -156,6 +183,7 @@ private:
                 paint();
                 return true;
             case WM_SIZE:
+                if (!moved_) fitted_ = false;  // refit to the new size until the person moves the view
                 InvalidateRect(hwnd_, nullptr, FALSE);
                 return true;
             case WM_APP_LOADED:
@@ -175,6 +203,7 @@ private:
             case WM_MBUTTONDOWN:
                 if (model_.mesh.empty()) return false;
                 drag_ = (msg == WM_LBUTTONDOWN && !(wp & MK_SHIFT)) ? Drag::Rotate : Drag::Pan;
+                moved_ = true;
                 last_ = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
                 SetCapture(hwnd_);
                 return true;
@@ -214,6 +243,7 @@ private:
                 return true;
             case WM_MOUSEWHEEL: {
                 float steps = float(GET_WHEEL_DELTA_WPARAM(wp)) / WHEEL_DELTA;
+                moved_ = true;
                 view_.zoom = std::fmax(0.05f, std::fmin(50.f, view_.zoom * std::pow(1.15f, steps)));
                 InvalidateRect(hwnd_, nullptr, FALSE);
                 return true;
@@ -230,6 +260,7 @@ private:
         view_ = ViewParams{};
         view_.tightFit = false;
         fitted_ = false;
+        moved_ = false;
     }
 
     void paint() {
@@ -357,6 +388,7 @@ private:
     std::wstring error_;
     ViewParams view_{-0.9f, 0.52f, 1.f, 0.f, 0.f, false};
     bool fitted_ = false;
+    bool moved_ = false;  // the person has rotated, panned or zoomed
     Drag drag_ = Drag::None;
     POINT last_{};
     double lastFastMs_ = 0;
