@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstring>
 #include <exception>
+#include <string_view>
 
 #include "mesh.h"
 
@@ -23,6 +24,8 @@ Bounds ComputeBounds(const Mesh& m) {
     return b;
 }
 
+static bool LooksAscii(const uint8_t* d, size_t n);
+
 FileKind SniffKind(const uint8_t* d, size_t n) {
     if (n >= 4 && d[0] == 'P' && d[1] == 'K' && d[2] == 3 && d[3] == 4) return FileKind::ThreeMf;
     // STEP: "ISO-10303-21;" possibly after a BOM or whitespace.
@@ -30,7 +33,53 @@ FileKind SniffKind(const uint8_t* d, size_t n) {
     if (n >= 3 && d[0] == 0xEF && d[1] == 0xBB && d[2] == 0xBF) i = 3;
     while (i < n && i < 64 && (d[i] == ' ' || d[i] == '\r' || d[i] == '\n' || d[i] == '\t')) i++;
     if (n - i >= 12 && std::memcmp(d + i, "ISO-10303-21", 12) == 0) return FileKind::Step;
-    if (n >= 15) return FileKind::Stl;
+
+    auto startsWith = [&](size_t at, const char* s) {
+        size_t len = std::strlen(s);
+        return n - at >= len && std::memcmp(d + at, s, len) == 0;
+    };
+    if (startsWith(0, "glTF")) return FileKind::Gltf;
+    if (startsWith(0, "Kaydara FBX Binary")) return FileKind::Fbx;
+    if (startsWith(i, "; FBX")) return FileKind::Fbx;
+    if (startsWith(i, "ply") && n - i > 3 && (d[i + 3] == '\n' || d[i + 3] == '\r')) return FileKind::Ply;
+
+    // A binary STL whose size matches its triangle count is STL, whatever its header says.
+    if (n >= 84) {
+        uint32_t count = uint32_t(d[80] | (d[81] << 8) | (d[82] << 16) | (uint32_t(d[83]) << 24));
+        if (uint64_t(84) + uint64_t(count) * 50 == n) return FileKind::Stl;
+    }
+
+    // The rest are text: look at the start of the file.
+    const size_t probe = n < 65536 ? n : 65536;
+    bool text = true;
+    for (size_t k = 0; k < probe && text; k++) text = d[k] != 0;
+    if (text) {
+        // glTF JSON: an object with an "asset" member near the top.
+        if (i < n && d[i] == '{') {
+            std::string_view head(reinterpret_cast<const char*>(d), probe);
+            if (head.find("\"asset\"") != head.npos) return FileKind::Gltf;
+        }
+        // IGES: fixed 80-column records, the first being a start ('S') record.
+        size_t eol = 0;
+        while (eol < probe && d[eol] != '\n' && d[eol] != '\r') eol++;
+        if (eol == 80 && d[72] == 'S') return FileKind::Iges;
+        if (!startsWith(i, "solid")) {
+            // OBJ: lines starting "v " (vertices) and "f " (faces).
+            std::string_view head(reinterpret_cast<const char*>(d), probe);
+            bool v = head.rfind("v ", 0) == 0 || head.find("\nv ") != head.npos;
+            bool f = head.find("\nf ") != head.npos || head.find("\no ") != head.npos ||
+                     head.find("\ng ") != head.npos || head.find("\nvn ") != head.npos;
+            if (v && (f || probe == 65536)) return FileKind::Obj;
+        }
+    }
+    if (LooksAscii(d, n)) return FileKind::Stl;
+    // Binary STL with a little extra at the end (some exporters pad). Anything else, such as a
+    // compiler's .obj file, is not a model.
+    if (n >= 84) {
+        uint32_t count = uint32_t(d[80] | (d[81] << 8) | (d[82] << 16) | (uint32_t(d[83]) << 24));
+        uint64_t need = uint64_t(84) + uint64_t(count) * 50;
+        if (count > 0 && need <= n && n - need <= 65536) return FileKind::Stl;
+    }
     return FileKind::Unknown;
 }
 
@@ -108,11 +157,28 @@ LoadedModel LoadModel(const uint8_t* data, size_t size) {
                 if (!Load3mf(data, size, r) && r.error.empty()) r.error = "No printable objects found in this 3MF file.";
                 break;
             case FileKind::Step:
-                r.format = "STEP";
-                r.error = "STEP files are meshed by StepMesher.exe.";
+            case FileKind::Iges:
+                r.format = SniffKind(data, size) == FileKind::Step ? "STEP" : "IGES";
+                r.error = "CAD files are meshed by StepMesher.exe.";
+                break;
+            case FileKind::Gltf:
+                r.format = size >= 4 && std::memcmp(data, "glTF", 4) == 0 ? "GLB" : "glTF";
+                if (!LoadGltf(data, size, r) && r.error.empty()) r.error = "No meshes found in this glTF file.";
+                break;
+            case FileKind::Fbx:
+                r.format = "FBX";
+                if (!LoadFbx(data, size, r) && r.error.empty()) r.error = "No meshes found in this FBX file.";
+                break;
+            case FileKind::Obj:
+                r.format = "OBJ";
+                if (!LoadObj(data, size, r) && r.error.empty()) r.error = "No faces found in this OBJ file.";
+                break;
+            case FileKind::Ply:
+                r.format = "PLY";
+                if (!LoadPly(data, size, r) && r.error.empty()) r.error = "No faces found in this PLY file.";
                 break;
             default:
-                r.error = "Unrecognised file.";
+                r.error = "This doesn't look like a 3D model file.";
         }
     } catch (const std::bad_alloc&) {
         r.mesh = Mesh{};

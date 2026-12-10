@@ -1,11 +1,12 @@
 <img src="installer/brand/icon-512.png" width="72" align="right" alt="">
 
-# Model Preview: STL, 3MF and STEP in Windows Explorer
+# Model Preview: 3D models in Windows Explorer
 
 Windows 11 no longer ships 3D Viewer, so File Explorer can't show what's in a model file any more.
-Model Preview brings that back for 3D printing and CAD files:
+Model Preview brings that back for 3D printing, CAD and 3D scene files:
 
-- **Thumbnails** for `.stl`, `.3mf`, `.step` and `.stp` files, with the 3MF's filament colours.
+- **Thumbnails** for STL, 3MF, STEP, IGES, GLB/glTF, FBX, OBJ and PLY files, in the colours the file carries
+  (such as a 3MF's filament colours).
 - **A preview pane you can turn** (Alt+P): drag to rotate, right-drag to pan, scroll to zoom,
   double-click to reset. It shows the part's size in mm, so you can tell which version you're looking at.
 - Works alongside your slicer or viewer. Double-clicking still opens files in whatever app you use.
@@ -25,11 +26,13 @@ Bug reports and pull requests are welcome.
 
 The two options:
 
-- **Open these files with Model Preview** (off unless you tick it): double-clicking an STL, 3MF or STEP file opens
+- **Open these files with Model Preview** (off unless you tick it): double-clicking an STL, 3MF, STEP or IGES file opens
   it in Model Preview's own window, with the same rotate, pan and zoom as the pane. Your slicer stays in
   *Open with*, and you can switch back any time in Settings → Apps → Default apps. Some Windows 11 builds won't
   let an installer set the default app; then setup opens Default apps at Model Preview's page, where one click
-  per file type sets it. Either way Model Preview is added to *Open with*.
+  per file type sets it. GLB, glTF, FBX, OBJ and PLY files keep opening in whatever app you use for them
+  (Blender, a game engine), since those are usually opened to be edited. Either way Model Preview is added to
+  *Open with* for every type it reads.
 - **Restart File Explorer when done** (on): so files that already had thumbnails from another tool, such as F3D,
   get new ones. Open folder windows close.
 
@@ -83,6 +86,14 @@ Model Preview never turns this check off by itself, because Windows applies it t
 | STL | Binary and ASCII. |
 | 3MF | Core spec, components, production extension (multi-file projects), base materials and colour groups. Bambu Studio and OrcaSlicer projects: filament colours, modifier parts skipped, multi-plate projects show plate 1. Sliced `.gcode.3mf` with no model falls back to the slicer's own plate image. |
 | STEP | Meshed by `StepMesher.exe` (OpenCascade 7.8.1) in its own process, with face and part colours. Results are cached in `%USERPROFILE%\AppData\LocalLow\ModelPreview\cache` (capped at about 512 MB), so a file is only meshed once. |
+| IGES (`.igs`, `.iges`) | Meshed by `StepMesher.exe` the same way as STEP, with colours. |
+| GLB, glTF | Read with [cgltf](https://github.com/jkuhlmann/cgltf). Meshes in their scene positions, each material's base colour, vertex colours. A `.gltf` must have its data embedded: a preview only gets the one file, so a separate `.bin` can't be opened. Draco- and meshopt-compressed files aren't read yet. |
+| FBX | Binary and ASCII, read with [ufbx](https://github.com/ufbx/ufbx), so Autodesk's SDK isn't needed. Meshes in their rest pose, material colours, vertex colours. |
+| OBJ | Polygons of any size, negative indices, vertex colours. The `.mtl` material file can't be read (same one-file limit), so OBJ models show in one colour. Coordinates are used as they are, so a model saved Y-up lies on its back. |
+| PLY | ASCII and binary, any value types, vertex colours. Point clouds (scans, Gaussian splats) have no surfaces to draw. |
+
+Image textures, smooth shading and animation aren't drawn: models show in flat colours with visible facets,
+and animated models in their starting pose.
 
 Rendering is a multithreaded CPU rasterizer, so it does not depend on the GPU or driver. A 3.4-million-triangle, 162 MB STL loads in about 70 ms and renders in about 220 ms.
 
@@ -103,8 +114,8 @@ from `assets\`. `tools\make-demo-models.py` builds the demo models in the screen
 Needs Visual Studio 2022+ Build Tools (C++ workload, which includes CMake and Ninja).
 
 ```powershell
-.\build.cmd                                   # STL and 3MF only
-.\build.cmd C:\code\model-preview\third_party\occt   # also StepMesher.exe
+.\build.cmd                                   # everything except STEP and IGES
+.\build.cmd C:\code\model-preview\third_party\occt   # also StepMesher.exe (STEP, IGES)
 .\tools\copy-deps.ps1 -Exe .\build\StepMesher.exe -OcctBin .\third_party\occt\bin
 ```
 
@@ -145,11 +156,13 @@ the `prevhost.exe` instance did not manage to write to it, so this covers the th
 
 ## Layout
 
-- `src/core`: ZIP and inflate, STL and 3MF readers, renderer (no Windows dependencies beyond the CRT).
-- `src/shell`: the COM DLL: preview handler, thumbnail provider, STEP bridge, registration.
+- `src/core`: ZIP and inflate, the STL, 3MF, glTF, FBX, OBJ and PLY readers, renderer (no Windows dependencies
+  beyond the CRT).
+- `src/vendor`: cgltf and ufbx, both MIT-licensed single-file libraries, with their licences.
+- `src/shell`: the COM DLL: preview handler, thumbnail provider, bridge to the STEP/IGES mesher, registration.
 - `src/app`: `ModelPreview.exe`, the viewer window (it hosts the preview handler), plus the per-user
   association, diagnostics and Explorer-restart commands the installer runs.
-- `src/stepmesher`: the OpenCascade mesher process.
+- `src/stepmesher`: the OpenCascade mesher process for STEP and IGES.
 - `src/tools`: the two test tools.
 - `installer`: the Inno Setup script and its artwork; `installer/setup` is the branded setup window, built by
   `tools/wrap-installer.ps1` with the .NET Framework compiler that ships with Windows.

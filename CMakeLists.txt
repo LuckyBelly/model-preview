@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 # The one place the version is set: the installer reads it back from ModelPreview.dll.
-project(ModelPreview VERSION 1.2.2 LANGUAGES CXX RC)
+project(ModelPreview VERSION 1.3.0 LANGUAGES C CXX RC)
 set(MP_VERSION_DEFS MP_VER_MAJOR=${PROJECT_VERSION_MAJOR} MP_VER_MINOR=${PROJECT_VERSION_MINOR}
     MP_VER_PATCH=${PROJECT_VERSION_PATCH} MP_VERSION_STR=${PROJECT_VERSION})
 
@@ -10,13 +10,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
-add_compile_options(/W3 /EHsc /utf-8 /permissive-)
+add_compile_options(/W3 /utf-8 "$<$<COMPILE_LANGUAGE:CXX>:/EHsc;/permissive->")
 
-add_library(core STATIC
-    src/core/zip.cpp
-    src/core/loaders.cpp
-    src/core/threemf.cpp
-    src/core/render.cpp)
+# Readers shared by the preview handler and StepMesher. cgltf (glTF) and ufbx (FBX) are MIT-licensed
+# single-file libraries kept in src/vendor.
+set(MP_READERS src/core/zip.cpp src/core/loaders.cpp src/core/threemf.cpp src/core/formats.cpp src/core/fbx.cpp
+    src/vendor/ufbx/ufbx.c)
+add_library(core STATIC ${MP_READERS} src/core/render.cpp)
 
 add_library(ModelPreview SHARED
     src/shell/dll.cpp
@@ -52,14 +52,13 @@ if(OCCT_ROOT)
     message(STATUS "OpenCascade headers: ${OCCT_INCLUDE}")
     message(STATUS "OpenCascade libs:    ${OCCT_LIBDIR}")
 
-    add_executable(StepMesher src/stepmesher/main.cpp src/core/loaders.cpp src/core/threemf.cpp src/core/zip.cpp
-        src/shell/version.rc)
+    add_executable(StepMesher src/stepmesher/main.cpp ${MP_READERS} src/shell/version.rc)
     target_compile_definitions(StepMesher PRIVATE ${MP_VERSION_DEFS} MP_STEPMESHER)
     target_include_directories(StepMesher PRIVATE "${OCCT_INCLUDE}")
     target_link_directories(StepMesher PRIVATE "${OCCT_LIBDIR}")
     # OpenCascade's DLLs use the dynamic CRT.
     set_property(TARGET StepMesher PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
     target_link_libraries(StepMesher PRIVATE
-        TKDESTEP TKRWMesh TKXCAF TKLCAF TKCAF TKCDF TKVCAF TKV3d TKService TKXSBase TKShHealing TKMesh
+        TKDESTEP TKDEIGES TKRWMesh TKXCAF TKLCAF TKCAF TKCDF TKVCAF TKV3d TKService TKXSBase TKShHealing TKMesh
         TKTopAlgo TKGeomAlgo TKBRep TKGeomBase TKG3d TKG2d TKMath TKernel TKDE)
 endif()

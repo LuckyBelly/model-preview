@@ -1,4 +1,4 @@
-﻿; Installer for Model Preview: STL, 3MF and STEP previews and thumbnails in File Explorer.
+; Installer for Model Preview: 3D model previews and thumbnails in File Explorer.
 ; Build with package.cmd (it builds the binaries first), or: ISCC.exe installer\ModelPreview.iss
 
 #define AppName "Model Preview"
@@ -39,7 +39,7 @@ OutputBaseFilename=ModelPreviewSetup-{#AppVersion}-classic
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayName={#AppName} (STL, 3MF, STEP previews)
+UninstallDisplayName={#AppName} (3D model previews)
 ; Explorer itself never loads our DLL (the handlers run in prevhost.exe and the thumbnail host,
 ; which PrepareToInstall stops), so there is no need to close or restart Explorer.
 CloseApplications=no
@@ -56,7 +56,7 @@ Source: "brand\ModelPreview.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\third_party\occt\LICENSE_OCCT.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Tasks]
-Name: "associate"; Description: "Open STL, 3MF and STEP files with Model Preview when double-clicked (change it any time in Settings > Apps > Default apps)"; Flags: unchecked
+Name: "associate"; Description: "Open STL, 3MF, STEP and IGES files with Model Preview when double-clicked (change it any time in Settings > Apps > Default apps)"; Flags: unchecked
 Name: "refresh"; Description: "Restart File Explorer now, so models that already have thumbnails get new ones (closes open folder windows)"
 
 [Registry]
@@ -64,43 +64,100 @@ Name: "refresh"; Description: "Restart File Explorer now, so models that already
 Root: HKLM; Subkey: "Software\Classes\ModelPreview.stl"; ValueType: string; ValueData: "STL 3D model"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "Software\Classes\ModelPreview.3mf"; ValueType: string; ValueData: "3MF 3D model"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "Software\Classes\ModelPreview.step"; ValueType: string; ValueData: "STEP CAD model"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.iges"; ValueType: string; ValueData: "IGES CAD model"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.glb"; ValueType: string; ValueData: "GLB 3D model"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.gltf"; ValueType: string; ValueData: "glTF 3D model"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.fbx"; ValueType: string; ValueData: "FBX 3D model"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.obj"; ValueType: string; ValueData: "OBJ 3D model"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.ply"; ValueType: string; ValueData: "PLY 3D model"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "Software\Classes\ModelPreview.stl\DefaultIcon"; ValueType: string; ValueData: "{app}\ModelPreview.exe,0"
 Root: HKLM; Subkey: "Software\Classes\ModelPreview.stl\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Model Preview"
 Root: HKLM; Subkey: "Software\Classes\ModelPreview.stl\shell\open\command"; ValueType: string; ValueData: """{app}\ModelPreview.exe"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.stl\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{{0C0921B3-F9B2-484C-9A65-4B2A03153517}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.stl\shellex\{{e357fccd-a995-4576-b01f-234630154e96}"; ValueType: string; ValueData: "{{2172104D-0802-46A4-8351-7268BAD69792}"
 Root: HKLM; Subkey: "Software\Classes\ModelPreview.3mf\DefaultIcon"; ValueType: string; ValueData: "{app}\ModelPreview.exe,0"
 Root: HKLM; Subkey: "Software\Classes\ModelPreview.3mf\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Model Preview"
 Root: HKLM; Subkey: "Software\Classes\ModelPreview.3mf\shell\open\command"; ValueType: string; ValueData: """{app}\ModelPreview.exe"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.3mf\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{{0C0921B3-F9B2-484C-9A65-4B2A03153517}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.3mf\shellex\{{e357fccd-a995-4576-b01f-234630154e96}"; ValueType: string; ValueData: "{{2172104D-0802-46A4-8351-7268BAD69792}"
 Root: HKLM; Subkey: "Software\Classes\ModelPreview.step\DefaultIcon"; ValueType: string; ValueData: "{app}\ModelPreview.exe,0"
 Root: HKLM; Subkey: "Software\Classes\ModelPreview.step\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Model Preview"
 Root: HKLM; Subkey: "Software\Classes\ModelPreview.step\shell\open\command"; ValueType: string; ValueData: """{app}\ModelPreview.exe"" ""%1"""
-Root: HKLM; Subkey: "Software\Classes\ModelPreview.stl\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{{0C0921B3-F9B2-484C-9A65-4B2A03153517}"
-Root: HKLM; Subkey: "Software\Classes\ModelPreview.stl\shellex\{{e357fccd-a995-4576-b01f-234630154e96}"; ValueType: string; ValueData: "{{2172104D-0802-46A4-8351-7268BAD69792}"
-Root: HKLM; Subkey: "Software\Classes\ModelPreview.3mf\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{{0C0921B3-F9B2-484C-9A65-4B2A03153517}"
-Root: HKLM; Subkey: "Software\Classes\ModelPreview.3mf\shellex\{{e357fccd-a995-4576-b01f-234630154e96}"; ValueType: string; ValueData: "{{2172104D-0802-46A4-8351-7268BAD69792}"
 Root: HKLM; Subkey: "Software\Classes\ModelPreview.step\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{{0C0921B3-F9B2-484C-9A65-4B2A03153517}"
 Root: HKLM; Subkey: "Software\Classes\ModelPreview.step\shellex\{{e357fccd-a995-4576-b01f-234630154e96}"; ValueType: string; ValueData: "{{2172104D-0802-46A4-8351-7268BAD69792}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.iges\DefaultIcon"; ValueType: string; ValueData: "{app}\ModelPreview.exe,0"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.iges\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Model Preview"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.iges\shell\open\command"; ValueType: string; ValueData: """{app}\ModelPreview.exe"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.iges\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{{0C0921B3-F9B2-484C-9A65-4B2A03153517}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.iges\shellex\{{e357fccd-a995-4576-b01f-234630154e96}"; ValueType: string; ValueData: "{{2172104D-0802-46A4-8351-7268BAD69792}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.glb\DefaultIcon"; ValueType: string; ValueData: "{app}\ModelPreview.exe,0"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.glb\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Model Preview"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.glb\shell\open\command"; ValueType: string; ValueData: """{app}\ModelPreview.exe"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.glb\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{{0C0921B3-F9B2-484C-9A65-4B2A03153517}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.glb\shellex\{{e357fccd-a995-4576-b01f-234630154e96}"; ValueType: string; ValueData: "{{2172104D-0802-46A4-8351-7268BAD69792}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.gltf\DefaultIcon"; ValueType: string; ValueData: "{app}\ModelPreview.exe,0"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.gltf\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Model Preview"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.gltf\shell\open\command"; ValueType: string; ValueData: """{app}\ModelPreview.exe"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.gltf\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{{0C0921B3-F9B2-484C-9A65-4B2A03153517}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.gltf\shellex\{{e357fccd-a995-4576-b01f-234630154e96}"; ValueType: string; ValueData: "{{2172104D-0802-46A4-8351-7268BAD69792}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.fbx\DefaultIcon"; ValueType: string; ValueData: "{app}\ModelPreview.exe,0"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.fbx\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Model Preview"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.fbx\shell\open\command"; ValueType: string; ValueData: """{app}\ModelPreview.exe"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.fbx\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{{0C0921B3-F9B2-484C-9A65-4B2A03153517}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.fbx\shellex\{{e357fccd-a995-4576-b01f-234630154e96}"; ValueType: string; ValueData: "{{2172104D-0802-46A4-8351-7268BAD69792}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.obj\DefaultIcon"; ValueType: string; ValueData: "{app}\ModelPreview.exe,0"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.obj\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Model Preview"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.obj\shell\open\command"; ValueType: string; ValueData: """{app}\ModelPreview.exe"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.obj\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{{0C0921B3-F9B2-484C-9A65-4B2A03153517}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.obj\shellex\{{e357fccd-a995-4576-b01f-234630154e96}"; ValueType: string; ValueData: "{{2172104D-0802-46A4-8351-7268BAD69792}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.ply\DefaultIcon"; ValueType: string; ValueData: "{app}\ModelPreview.exe,0"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.ply\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Model Preview"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.ply\shell\open\command"; ValueType: string; ValueData: """{app}\ModelPreview.exe"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.ply\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{{0C0921B3-F9B2-484C-9A65-4B2A03153517}"
+Root: HKLM; Subkey: "Software\Classes\ModelPreview.ply\shellex\{{e357fccd-a995-4576-b01f-234630154e96}"; ValueType: string; ValueData: "{{2172104D-0802-46A4-8351-7268BAD69792}"
 Root: HKLM; Subkey: "Software\Classes\.stl\OpenWithProgids"; ValueType: string; ValueName: "ModelPreview.stl"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKLM; Subkey: "Software\Classes\.3mf\OpenWithProgids"; ValueType: string; ValueName: "ModelPreview.3mf"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKLM; Subkey: "Software\Classes\.step\OpenWithProgids"; ValueType: string; ValueName: "ModelPreview.step"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKLM; Subkey: "Software\Classes\.stp\OpenWithProgids"; ValueType: string; ValueName: "ModelPreview.step"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\.igs\OpenWithProgids"; ValueType: string; ValueName: "ModelPreview.iges"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\.iges\OpenWithProgids"; ValueType: string; ValueName: "ModelPreview.iges"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\.glb\OpenWithProgids"; ValueType: string; ValueName: "ModelPreview.glb"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\.gltf\OpenWithProgids"; ValueType: string; ValueName: "ModelPreview.gltf"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\.fbx\OpenWithProgids"; ValueType: string; ValueName: "ModelPreview.fbx"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\.obj\OpenWithProgids"; ValueType: string; ValueName: "ModelPreview.obj"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\.ply\OpenWithProgids"; ValueType: string; ValueName: "ModelPreview.ply"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Model Preview"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\shell\open\command"; ValueType: string; ValueData: """{app}\ModelPreview.exe"" ""%1"""
 Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\SupportedTypes"; ValueType: string; ValueName: ".stl"; ValueData: ""
 Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\SupportedTypes"; ValueType: string; ValueName: ".3mf"; ValueData: ""
 Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\SupportedTypes"; ValueType: string; ValueName: ".step"; ValueData: ""
 Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\SupportedTypes"; ValueType: string; ValueName: ".stp"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\SupportedTypes"; ValueType: string; ValueName: ".igs"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\SupportedTypes"; ValueType: string; ValueName: ".iges"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\SupportedTypes"; ValueType: string; ValueName: ".glb"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\SupportedTypes"; ValueType: string; ValueName: ".gltf"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\SupportedTypes"; ValueType: string; ValueName: ".fbx"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\SupportedTypes"; ValueType: string; ValueName: ".obj"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\ModelPreview.exe\SupportedTypes"; ValueType: string; ValueName: ".ply"; ValueData: ""
 Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\ModelPreview.exe"; ValueType: string; ValueData: "{app}\ModelPreview.exe"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Model Preview"; Flags: uninsdeletekey
-Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Look at STL, 3MF and STEP models: drag to rotate, scroll to zoom."
+Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Look at 3D models (STL, 3MF, STEP, IGES, GLB, FBX, OBJ, PLY): drag to rotate, scroll to zoom."
 Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".stl"; ValueData: "ModelPreview.stl"
 Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".3mf"; ValueData: "ModelPreview.3mf"
 Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".step"; ValueData: "ModelPreview.step"
 Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".stp"; ValueData: "ModelPreview.step"
+Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".igs"; ValueData: "ModelPreview.iges"
+Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".iges"; ValueData: "ModelPreview.iges"
+Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".glb"; ValueData: "ModelPreview.glb"
+Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".gltf"; ValueData: "ModelPreview.gltf"
+Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".fbx"; ValueData: "ModelPreview.fbx"
+Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".obj"; ValueData: "ModelPreview.obj"
+Root: HKLM; Subkey: "Software\Chainreactor\Model Preview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ply"; ValueData: "ModelPreview.ply"
 Root: HKLM; Subkey: "Software\Chainreactor"; Flags: uninsdeletekeyifempty
 Root: HKLM; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Model Preview"; ValueData: "Software\Chainreactor\Model Preview\Capabilities"; Flags: uninsdeletevalue
 
 [Icons]
-Name: "{autoprograms}\Model Preview"; Filename: "{app}\ModelPreview.exe"; Comment: "Look at STL, 3MF and STEP models"
+Name: "{autoprograms}\Model Preview"; Filename: "{app}\ModelPreview.exe"; Comment: "Look at 3D models"
 
 [Run]
 ; These run as the signed-in user, not as the administrator account that approved the prompt:

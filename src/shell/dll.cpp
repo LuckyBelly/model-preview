@@ -12,12 +12,13 @@ std::atomic<long> g_dllRefs{0};
 
 namespace {
 
-const wchar_t* kExtensions[] = {L".stl", L".3mf", L".step", L".stp"};
+const wchar_t* kExtensions[] = {L".stl", L".3mf", L".step", L".stp", L".igs", L".iges", L".glb",
+                                L".gltf", L".fbx", L".obj", L".ply"};
 const wchar_t kPreviewHandlerKey[] = L"{8895b1c6-b41f-4c1c-a562-0d564250836f}";
 const wchar_t kThumbnailKey[] = L"{e357fccd-a995-4576-b01f-234630154e96}";
 const wchar_t kPrevhostAppId[] = L"{6d2b5079-2f0b-48dd-ab7f-97cec514d30b}";  // 64-bit prevhost.exe
-const wchar_t kPreviewName[] = L"3D Model Preview Handler (STL, 3MF, STEP)";
-const wchar_t kThumbName[] = L"3D Model Thumbnail Provider (STL, 3MF, STEP)";
+const wchar_t kPreviewName[] = L"Model Preview 3D preview handler";
+const wchar_t kThumbName[] = L"Model Preview 3D thumbnail provider";
 // Where machine-wide mappings we replaced are kept (value name = key path, data = old CLSID).
 const wchar_t kBackupKey[] = L"Software\\ModelPreview\\ReplacedHandlers";
 

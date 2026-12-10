@@ -28,12 +28,15 @@ Bounds ComputeBounds(const Mesh& m);
 struct LoadedModel {
     Mesh mesh;
     std::vector<uint8_t> embeddedPng;  // used only when there is no mesh to draw
-    std::string format;                // "STL", "3MF", "STEP"
+    std::string format;                // "STL", "3MF", "STEP", "IGES", "GLB", "glTF", "FBX", "OBJ", "PLY"
     std::string note;                  // e.g. "plate 1 of 3"
     std::string error;                 // set when nothing could be read
 };
 
-enum class FileKind { Unknown, Stl, ThreeMf, Step };
+// Step and Iges are meshed out of process by StepMesher.exe; the rest are read here.
+enum class FileKind { Unknown, Stl, ThreeMf, Step, Iges, Gltf, Fbx, Obj, Ply };
+
+inline bool NeedsMesher(FileKind k) { return k == FileKind::Step || k == FileKind::Iges; }
 
 FileKind SniffKind(const uint8_t* data, size_t size);
 
@@ -43,6 +46,10 @@ LoadedModel LoadModel(const uint8_t* data, size_t size);
 
 bool LoadStl(const uint8_t* data, size_t size, Mesh& out);
 bool Load3mf(const uint8_t* data, size_t size, LoadedModel& out);
+bool LoadGltf(const uint8_t* data, size_t size, LoadedModel& out);  // GLB, or .gltf with embedded data
+bool LoadFbx(const uint8_t* data, size_t size, LoadedModel& out);
+bool LoadObj(const uint8_t* data, size_t size, LoadedModel& out);
+bool LoadPly(const uint8_t* data, size_t size, LoadedModel& out);
 
 // Compact binary mesh cache written by StepMesher.exe.
 bool ReadMeshFile(const std::wstring& path, Mesh& out);

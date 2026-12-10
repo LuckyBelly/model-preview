@@ -420,7 +420,7 @@ class SetupForm : Form
 
         using (var f = new Font("Segoe UI", 14f, GraphicsUnit.Pixel))
         using (var b = new SolidBrush(Ink))
-            g.DrawString("3D previews you can turn, and thumbnails, for STL, 3MF and STEP files in File Explorer.",
+            g.DrawString("3D previews you can turn, and thumbnails, for STL, 3MF, STEP, IGES, GLB, FBX, OBJ and PLY files in File Explorer.",
                          f, b, new RectangleF(392, 112, 336, 60));
 
         if (stage == Stage.Done)

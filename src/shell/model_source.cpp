@@ -143,7 +143,7 @@ void PruneCache(const std::wstring& dir) {
         uint64_t size = (uint64_t(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow;
         uint64_t t = (uint64_t(fd.ftLastWriteTime.dwHighDateTime) << 32) | fd.ftLastWriteTime.dwLowDateTime;
         const wchar_t* ext = PathFindExtensionW(fd.cFileName);
-        if (_wcsicmp(ext, L".step") == 0 && now - t > 864000000000ull) DeleteFileW(p.c_str());
+        if ((_wcsicmp(ext, L".step") == 0 || _wcsicmp(ext, L".igs") == 0) && now - t > 864000000000ull) DeleteFileW(p.c_str());
         else if (_wcsicmp(ext, L".mpm") == 0) {
             items.push_back({p, size, t});
             total += size;
@@ -159,10 +159,11 @@ void PruneCache(const std::wstring& dir) {
     }
 }
 
-bool MeshStep(const std::vector<uint8_t>& bytes, DWORD timeoutMs, Mesh& mesh, std::string& err) {
+bool MeshStep(const std::vector<uint8_t>& bytes, DWORD timeoutMs, bool iges, Mesh& mesh, std::string& err) {
+    const std::string kind = iges ? "IGES" : "STEP";
     std::wstring dir = CacheDir();
     if (dir.empty()) {
-        err = "No cache folder for STEP meshes.";
+        err = "No cache folder for CAD meshes.";
         return false;
     }
     wchar_t name[32];
@@ -171,13 +172,13 @@ bool MeshStep(const std::vector<uint8_t>& bytes, DWORD timeoutMs, Mesh& mesh, st
     if (ReadMeshFile(cached, mesh)) return !mesh.empty();
     std::wstring failed = cached + L".failed";  // written by StepMesher when it gives up
     if (GetFileAttributesW(failed.c_str()) != INVALID_FILE_ATTRIBUTES) {
-        err = "This STEP file could not be meshed.";
+        err = "This " + kind + " file could not be meshed.";
         return false;
     }
 
     std::wstring exe = ModuleDir() + L"\\StepMesher.exe";
     if (GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        err = "StepMesher.exe is not installed, so STEP files cannot be shown.";
+        err = "StepMesher.exe is not installed, so " + kind + " files cannot be shown.";
         return false;
     }
 
@@ -206,9 +207,9 @@ bool MeshStep(const std::vector<uint8_t>& bytes, DWORD timeoutMs, Mesh& mesh, st
     if (!proc) {
         wchar_t tag[32];
         swprintf_s(tag, L".%lu.%lu", GetCurrentProcessId(), GetCurrentThreadId());
-        std::wstring input = dir + L"\\" + name + tag + L".step";
+        std::wstring input = dir + L"\\" + name + tag + (iges ? L".igs" : L".step");
         if (!WriteFileAll(input, bytes)) {
-            err = "Could not write a temporary copy of the STEP file.";
+            err = "Could not write a temporary copy of the " + kind + " file.";
             return false;
         }
         // The mesher deletes its input when done. It is not tied to our lifetime: if we give up
@@ -236,24 +237,26 @@ bool MeshStep(const std::vector<uint8_t>& bytes, DWORD timeoutMs, Mesh& mesh, st
     DWORD w = WaitForSingleObject(proc, timeoutMs);
     CloseHandle(proc);
     if (w != WAIT_OBJECT_0) {
-        err = "Still meshing this STEP file. It will show next time you select it.";
+        err = "Still meshing this " + kind + " file. It will show next time you select it.";
         return false;
     }
     DeleteFileW(lock.c_str());
     PruneCache(dir);
     if (ReadMeshFile(cached, mesh) && !mesh.empty()) return true;
-    err = "This STEP file could not be meshed.";
+    err = "This " + kind + " file could not be meshed.";
     return false;
 }
 
 }  // namespace
 
 LoadedModel LoadFromBytes(const std::vector<uint8_t>& bytes, DWORD stepTimeoutMs) {
-    if (SniffKind(bytes.data(), bytes.size()) == FileKind::Step) {
+    const FileKind kind = SniffKind(bytes.data(), bytes.size());
+    if (NeedsMesher(kind)) {
         LoadedModel r;
-        r.format = "STEP";
+        const bool iges = kind == FileKind::Iges;
+        r.format = iges ? "IGES" : "STEP";
         try {
-            if (!MeshStep(bytes, stepTimeoutMs, r.mesh, r.error)) r.mesh = Mesh{};
+            if (!MeshStep(bytes, stepTimeoutMs, iges, r.mesh, r.error)) r.mesh = Mesh{};
         } catch (...) {
             r.mesh = Mesh{};
             r.error = "The model is too large to preview.";

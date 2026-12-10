@@ -1,6 +1,6 @@
 // ModelPreview.exe: a window that shows one model with the same interactive view as the preview
 // pane (it loads ModelPreview.dll from its own folder and hosts the preview handler), so Model
-// Preview can be picked in Open With and set as the app for STL, 3MF and STEP files.
+// Preview can be picked in Open With and set as the app for 3D model files.
 //
 //   ModelPreview.exe [file]       open a model (or an empty window to drop one on)
 //   --associate / --unassociate   make Model Preview the app for these files for this user, or undo it
@@ -36,11 +36,16 @@ const wchar_t kAppName[] = L"Model Preview";
 struct FileType {
     const wchar_t* ext;
     const wchar_t* progId;
+    bool associate;  // made the double-click app by --associate (print and CAD files only)
 };
-const FileType kTypes[] = {{L".stl", L"ModelPreview.stl"},
-                           {L".3mf", L"ModelPreview.3mf"},
-                           {L".step", L"ModelPreview.step"},
-                           {L".stp", L"ModelPreview.step"}};
+// Scene formats (glTF, FBX, OBJ, PLY) get the preview and an Open With entry, but --associate
+// leaves their double-click app alone: people usually open those in Blender or a game engine.
+const FileType kTypes[] = {{L".stl", L"ModelPreview.stl", true},   {L".3mf", L"ModelPreview.3mf", true},
+                           {L".step", L"ModelPreview.step", true}, {L".stp", L"ModelPreview.step", true},
+                           {L".igs", L"ModelPreview.iges", true},  {L".iges", L"ModelPreview.iges", true},
+                           {L".glb", L"ModelPreview.glb", false},  {L".gltf", L"ModelPreview.gltf", false},
+                           {L".fbx", L"ModelPreview.fbx", false},  {L".obj", L"ModelPreview.obj", false},
+                           {L".ply", L"ModelPreview.ply", false}};
 
 std::wstring ExeDir() {
     wchar_t buf[MAX_PATH * 2];
@@ -136,6 +141,7 @@ bool OpensWithUs(const wchar_t* ext) {
 int Associate() {
     bool blocked = false;
     for (auto& t : kTypes) {
+        if (!t.associate) continue;
         std::wstring cls = std::wstring(L"Software\\Classes\\") + t.ext;
         if (!HasValue(HKEY_CURRENT_USER, kAssocBackup, t.ext))
             SetStr(HKEY_CURRENT_USER, kAssocBackup, t.ext, GetStr(HKEY_CURRENT_USER, cls));
@@ -155,7 +161,7 @@ int Associate() {
     // Windows 11 may ignore a file type's default once the chosen app is cleared, and then
     // asks which app to use on every double-click. Check what a double-click really runs.
     for (auto& t : kTypes)
-        if (!OpensWithUs(t.ext)) blocked = true;
+        if (t.associate && !OpensWithUs(t.ext)) blocked = true;
     if (blocked) OpenDefaultAppsSettings();
     return 0;
 }
@@ -336,7 +342,7 @@ struct Viewer {
     HMODULE dll = nullptr;
     ComPtr<IClassFactory> factory;
     ComPtr<IPreviewHandler> handler;
-    std::wstring file, message = L"Drop an STL, 3MF or STEP file here, or press Ctrl+O to open one.";
+    std::wstring file, message = L"Drop a 3D model here (STL, 3MF, STEP, IGES, GLB, FBX, OBJ or PLY), or press Ctrl+O to open one.";
     COLORREF bg = RGB(243, 243, 243), fg = RGB(30, 30, 30);
 
     bool LoadDll() {
@@ -390,7 +396,7 @@ struct Viewer {
     void OpenDialog() {
         ComPtr<IFileOpenDialog> dlg;
         if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dlg)))) return;
-        COMDLG_FILTERSPEC filter[] = {{L"3D models (STL, 3MF, STEP)", L"*.stl;*.3mf;*.step;*.stp"},
+        COMDLG_FILTERSPEC filter[] = {{L"3D models", L"*.stl;*.3mf;*.step;*.stp;*.igs;*.iges;*.glb;*.gltf;*.fbx;*.obj;*.ply"},
                                       {L"All files", L"*.*"}};
         dlg->SetFileTypes(ARRAYSIZE(filter), filter);
         dlg->SetTitle(L"Open a model");

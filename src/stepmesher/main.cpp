@@ -9,6 +9,7 @@
 #include <BRepBndLib.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <Bnd_Box.hxx>
+#include <IGESCAFControl_Reader.hxx>
 #include <Message.hxx>
 #include <Message_Gravity.hxx>
 #include <Message_PrinterOStream.hxx>
@@ -37,6 +38,16 @@ std::string Narrow(const wchar_t* w) {
     return s;
 }
 
+// IGES or STEP, judged from the file's start the same way the preview handler does.
+bool IsIges(const wchar_t* path) {
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, path, L"rb") != 0 || !f) return false;
+    uint8_t head[4096];
+    size_t n = fread(head, 1, sizeof(head), f);
+    fclose(f);
+    return SniffKind(head, n) == FileKind::Iges;
+}
+
 int Run(const wchar_t* inPath, const wchar_t* outPath) {
     // Quiet: OpenCascade prints progress to stdout otherwise.
     for (auto& p : Message::DefaultMessenger()->Printers()) p->SetTraceLevel(Message_Fail);
@@ -44,16 +55,25 @@ int Run(const wchar_t* inPath, const wchar_t* outPath) {
     Handle(TDocStd_Document) doc;
     XCAFApp_Application::GetApplication()->NewDocument("MDTV-XCAF", doc);
 
-    STEPCAFControl_Reader reader;
-    reader.SetColorMode(true);
-    reader.SetNameMode(false);
-    reader.SetLayerMode(false);
-    reader.SetPropsMode(false);
-    reader.SetGDTMode(false);
-    reader.SetMatMode(false);
-    reader.SetViewMode(false);
-    if (reader.ReadFile(Narrow(inPath).c_str()) != IFSelect_RetDone) return 3;
-    if (!reader.Transfer(doc)) return 3;
+    if (IsIges(inPath)) {
+        IGESCAFControl_Reader reader;
+        reader.SetColorMode(true);
+        reader.SetNameMode(false);
+        reader.SetLayerMode(false);
+        if (reader.ReadFile(Narrow(inPath).c_str()) != IFSelect_RetDone) return 3;
+        if (!reader.Transfer(doc)) return 3;
+    } else {
+        STEPCAFControl_Reader reader;
+        reader.SetColorMode(true);
+        reader.SetNameMode(false);
+        reader.SetLayerMode(false);
+        reader.SetPropsMode(false);
+        reader.SetGDTMode(false);
+        reader.SetMatMode(false);
+        reader.SetViewMode(false);
+        if (reader.ReadFile(Narrow(inPath).c_str()) != IFSelect_RetDone) return 3;
+        if (!reader.Transfer(doc)) return 3;
+    }
 
     // Scale to millimetres from whatever unit the document ended up in.
     double unitMeters = 0.001;
