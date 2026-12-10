@@ -65,11 +65,14 @@ safe to click **Preview anyway** for models you trust. Files you export yourself
 never marked.
 
 To remove the mark from one file, right-click it, choose **Properties**, tick **Unblock** and click OK. To
-remove it from a whole folder of models at once, run this in PowerShell with your own folder:
+remove it from every model in your Downloads folder (wherever you've moved it), run this in PowerShell:
 
 ```powershell
-Get-ChildItem "$env:USERPROFILE\Downloads" -Recurse -Include *.stl,*.3mf,*.step,*.stp | Unblock-File
+$downloads = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
+Get-ChildItem $downloads -Recurse -Include *.stl,*.3mf,*.step,*.stp | Unblock-File
 ```
+
+For another folder, run the second line with that folder's path in place of `$downloads`.
 
 Model Preview never turns this check off by itself, because Windows applies it to every previewer.
 
